@@ -14,6 +14,8 @@ RUN apt update && apt install -y \
     git \
     xvfb \
     x11vnc \
+    novnc \
+    websockify \
     fluxbox \
     xauth && \
     apt clean
@@ -35,14 +37,23 @@ RUN mkdir build && cd build && \
 RUN printf '%s\n' \
     '#!/bin/bash' \
     'set -e' \
-    'Xvfb :0 -screen 0 1024x768x16 &' \
+    'if [ -n "${VNC_PASSWORD:-}" ]; then' \
+    '    rm -f /tmp/vncpasswd' \
+    '    x11vnc -storepasswd "$VNC_PASSWORD" /tmp/vncpasswd >/dev/null 2>&1' \
+    '    VNC_AUTH="-rfbauth /tmp/vncpasswd"' \
+    'else' \
+    '    VNC_AUTH="-nopw"' \
+    'fi' \
+    'Xvfb :0 -screen 0 1024x768x24 &' \
     'sleep 2' \
     'fluxbox &' \
-    'x11vnc -forever -shared -nopw -display :0 -rfbport ${VNC_PORT:-5900} &' \
+    'x11vnc -forever -shared -display :0 -rfbport ${VNC_PORT:-5900} $VNC_AUTH &' \
+    'websockify --web /usr/share/novnc ${NOVNC_PORT:-6080} localhost:${VNC_PORT:-5900} &' \
     'exec rcssmonitor --connect --server-host ${RCSS_SERVER_HOST:-127.0.0.1} --server-port ${RCSS_SERVER_PORT:-6000} --auto-reconnect-mode on --auto-reconnect-wait 3 -platform xcb' \
     > /start.sh && chmod +x /start.sh
 
 EXPOSE 5900
+EXPOSE 6080
 
 CMD ["/start.sh"]
 

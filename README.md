@@ -1,30 +1,30 @@
 # Robot Soccer -- Multi-Agent Python Simulation + RoboCup Simulator
 
-## Descripción
+## Description
 
-Este proyecto simula **11 jugadores de fútbol robot**, cada uno como un proceso
-Python independiente:
+This project simulates **11 robot soccer players**, each running as an
+independent Python process:
 
-- **1 arquero**
-- **4 defensas**
-- **6 atacantes**
+- **1 goalkeeper**
+- **4 defenders**
+- **6 attackers**
 
-`manager.py` lanza y vigila todos los procesos. Cada jugador ejecuta su
-comportamiento definido en la carpeta `players/`.
+`manager.py` launches and monitors all processes. Each player runs the behavior
+defined in the `players/` directory.
 
-`run_all.sh` además levanta el entorno completo de **RoboCup Soccer Simulator**
-usando los Dockerfiles de `simulator/`:
+`run_all.sh` also starts the full **RoboCup Soccer Simulator** environment using
+the Dockerfiles in `simulator/`:
 
-- `rcssserver`: servidor de simulación (UDP 6000/6001).
-- `rcssmonitor`: monitor con Xvfb + x11vnc para ver el partido.
-- `players`: contenedor Python que ejecuta `manager.py`.
+- `rcssserver`: simulation server (UDP 6000/6001).
+- `rcssmonitor`: monitor with Xvfb + x11vnc + noVNC to watch the match.
+- `players`: Python container that runs `manager.py`.
 
-Los contenedores `rcssmonitor` y `players` comparten el namespace de red de
-`rcssserver`. Esto es necesario porque el servidor responde a cada cliente
-desde un **puerto UDP dinámico** distinto del 6000; al compartir red no hay
-problemas de NAT con Docker Desktop en macOS.
+The `rcssmonitor` and `players` containers share the network namespace of
+`rcssserver`. This is required because the server replies to each client from a
+**dynamic UDP port** different from 6000; sharing the network avoids NAT issues
+with Docker Desktop on macOS.
 
-## Estructura
+## Structure
 
 ```
 .
@@ -42,41 +42,45 @@ problemas de NAT con Docker Desktop en macOS.
     └── rcssmonitor/Dockerfile
 ```
 
-## Requisitos
+## Requirements
 
 - Docker + Docker Compose v2 (`docker compose version`).
-- Docker Desktop corriendo.
-- Python 3 en el host (usado por el chequeo de readiness de `run_all.sh`;
-  los jugadores corren dentro de la imagen `python:3.11-slim`).
+- Docker Desktop running.
+- Python 3 on the host (used by the `run_all.sh` readiness check;
+  the players run inside the `python:3.11-slim` image).
 
-La primera ejecución compila `rcssserver` y `rcssmonitor` desde sus fuentes,
-por lo que puede tardar varios minutos. Las ejecuciones siguientes usan la
-caché de Docker.
+The first run builds `rcssserver` and `rcssmonitor` from source, so it may take
+several minutes. Later runs use the Docker cache.
 
-## Ejecución
+## Running
 
 ```bash
 chmod +x run_all.sh
 ./run_all.sh
 ```
 
-El script:
+The script:
 
-1. Construye (si hace falta) y arranca servidor y monitor.
-2. Espera a que el servidor responda en UDP 6000.
-3. Ejecuta los 11 jugadores con `python3 manager.py`.
-4. Con `Ctrl+C` detiene y elimina todos los contenedores.
+1. Builds (if needed) and starts the server and monitor.
+2. Waits for the server to respond on UDP 6000 and for noVNC to be listening.
+3. Prints the VNC password and opens the monitor in the browser with `open`
+   (macOS).
+4. Starts the 11 players with `python3 manager.py`.
+5. Stops and removes all containers on `Ctrl+C`.
 
-Para ver el partido, abre en tu máquina:
+To watch the match, open the URL printed by the script:
 
 ```
-vnc://localhost:5900
+http://127.0.0.1:6080/vnc.html?autoconnect=true
 ```
 
-(Screen Sharing en macOS o cualquier cliente VNC. x11vnc se inicia sin
-contraseña.)
+Use `vortex12` for the password (fixed by default; override with `VNC_PASSWORD`,
+maximum 8 characters). macOS Screen Sharing does not work reliably with this
+VNC server, so noVNC is included and accessed from the browser.
+`vnc://127.0.0.1:5900` is also available for external VNC clients. Ports are
+published on loopback only.
 
-También puedes levantar todo manualmente:
+You can also start everything manually:
 
 ```bash
 docker compose up -d --build rcssserver rcssmonitor
@@ -84,16 +88,19 @@ docker compose up --abort-on-container-exit --exit-code-from players players
 docker compose down
 ```
 
-### Variables de entorno
+### Environment variables
 
-| Variable | Default | Descripción |
+| Variable | Default | Description |
 |---|---|---|
-| `VNC_PORT` | `5900` | Puerto VNC publicado en el host. |
-| `RCSS_SERVER_HOST` | `localhost` | Host del servidor (jugadores y monitor). |
-| `RCSS_SERVER_PORT` | `6000` | Puerto UDP del servidor. |
-| `REBUILD_IMAGES` | `0` | Poner `1` para reconstruir las imágenes sin caché. |
+| `VNC_PORT` | `5900` | VNC port published on `127.0.0.1`. |
+| `NOVNC_PORT` | `6080` | noVNC HTTP port published on `127.0.0.1`. |
+| `VNC_PASSWORD` | `vortex12` | Fixed VNC password (maximum 8 characters). |
+| `OPEN_VNC` | `1` | Set to `0` to skip opening the browser automatically. |
+| `RCSS_SERVER_HOST` | `localhost` | Server host (players and monitor). |
+| `RCSS_SERVER_PORT` | `6000` | Server UDP port. |
+| `REBUILD_IMAGES` | `0` | Set to `1` to rebuild images without cache. |
 
-Ejemplo:
+Example:
 
 ```bash
 REBUILD_IMAGES=1 VNC_PORT=5901 ./run_all.sh
@@ -101,24 +108,24 @@ REBUILD_IMAGES=1 VNC_PORT=5901 ./run_all.sh
 
 ## Logs
 
-Cada jugador imprime mensajes como:
+Each player prints messages like:
 
 ```
-[DEFENDER-2] -> (dash 60) (puerto=34122)
-[ATTACKER-5] -> (kick 80 0) (puerto=34125)
+[DEFENDER-2] -> (dash 60) (port=34122)
+[ATTACKER-5] -> (kick 80 0) (port=34125)
 [GOALKEEPER-1] <- INIT OK
 ```
 
-Logs de los contenedores:
+Container logs:
 
 ```bash
 docker compose logs -f rcssserver
 docker compose logs -f rcssmonitor
 ```
 
-## Customización
+## Customization
 
-Edita `manager.py` para cambiar la cantidad de jugadores por rol:
+Edit `manager.py` to change the number of players per role:
 
 ```python
 ROLES = {
@@ -128,6 +135,6 @@ ROLES = {
 }
 ```
 
-`BasePlayer` detecta automáticamente el puerto asignado por el servidor a
-partir del primer mensaje recibido, por lo que los comandos `(dash)`,
-`(turn)`, `(kick)` y `(move)` se envían siempre al puerto correcto.
+`BasePlayer` automatically detects the port assigned by the server from the
+first received message, so `(dash)`, `(turn)`, `(kick)`, and `(move)` commands
+are always sent to the correct port.

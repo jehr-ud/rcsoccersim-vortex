@@ -21,7 +21,7 @@ class BasePlayer:
         """Envia mensaje a una dirección específica"""
         target = addr or self.server_addr
         self.sock.sendto(msg.encode(), target)
-        print(f"[{self.role}-{self.number}] -> {msg} (puerto={target[1]})")
+        print(f"[{self.role}-{self.number}] -> {msg} (port={target[1]})")
 
     def send(self, msg):
         """Envia mensaje al puerto asignado por el servidor"""
@@ -78,7 +78,7 @@ class BasePlayer:
 
                 x, y = self.start_position()
                 self.send(f"(move {x} {y})")
-                print(f"[{self.role}-{self.number}] -> MOVE a ({x},{y})")
+                print(f"[{self.role}-{self.number}] -> MOVE to ({x},{y})")
                 break
 
     def play(self):
