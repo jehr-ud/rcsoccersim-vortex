@@ -1,8 +1,9 @@
+import os
 import socket
 import time
 
-SERVER_HOST = "localhost"
-SERVER_PORT = 6000
+SERVER_HOST = os.environ.get("RCSS_SERVER_HOST", "localhost")
+SERVER_PORT = int(os.environ.get("RCSS_SERVER_PORT", "6000"))
 BUFFER_SIZE = 4096
 
 
@@ -14,15 +15,17 @@ class BasePlayer:
 
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.bind(("", 0))  # puerto local aleatorio
+        self.server_addr = (SERVER_HOST, SERVER_PORT)
 
-    def send_to(self, msg, port):
-        """Envia mensaje a un puerto específico"""
-        self.sock.sendto(msg.encode(), (SERVER_HOST, port))
-        print(f"[{self.role}-{self.number}] -> {msg} (puerto={port})")
+    def send_to(self, msg, addr=None):
+        """Envia mensaje a una dirección específica"""
+        target = addr or self.server_addr
+        self.sock.sendto(msg.encode(), target)
+        print(f"[{self.role}-{self.number}] -> {msg} (puerto={target[1]})")
 
     def send(self, msg):
-        """Envia mensaje al puerto del servidor"""
-        self.send_to(msg, SERVER_PORT)
+        """Envia mensaje al puerto asignado por el servidor"""
+        self.send_to(msg)
 
     def receive(self, timeout=None):
         """Recibe mensajes del servidor"""
@@ -31,7 +34,9 @@ class BasePlayer:
         else:
             self.sock.settimeout(None)
         try:
-            data, _ = self.sock.recvfrom(BUFFER_SIZE)
+            data, addr = self.sock.recvfrom(BUFFER_SIZE)
+            if addr[1] != SERVER_PORT:
+                self.server_addr = addr
             msg = data.decode()
             return msg
         except socket.timeout:

@@ -1,0 +1,41 @@
+name: rcsoccersim-vortex
+
+services:
+  rcssserver:
+    build:
+      context: ./simulator/rcssserver
+    image: rcsoccersim-vortex-rcssserver:local
+    container_name: rcsoccersim-vortex-server
+    command: ["rcssserver", "--server::port=${RCSS_SERVER_PORT:-6000}"]
+    ports:
+      - "${RCSS_SERVER_PORT:-6000}:${RCSS_SERVER_PORT:-6000}/udp"
+      - "6001:6001/udp"
+      - "${VNC_PORT:-5900}:5900"
+    restart: "no"
+
+  rcssmonitor:
+    build:
+      context: ./simulator/rcssmonitor
+    image: rcsoccersim-vortex-rcssmonitor:local
+    container_name: rcsoccersim-vortex-monitor
+    network_mode: "service:rcssserver"
+    environment:
+      RCSS_SERVER_HOST: ${RCSS_SERVER_HOST:-127.0.0.1}
+      RCSS_SERVER_PORT: ${RCSS_SERVER_PORT:-6000}
+      VNC_PORT: ${VNC_PORT:-5900}
+    depends_on:
+      - rcssserver
+
+  players:
+    image: python:3.11-slim
+    container_name: rcsoccersim-vortex-players
+    network_mode: "service:rcssserver"
+    working_dir: /app
+    volumes:
+      - .:/app
+    command: ["python3", "manager.py"]
+    environment:
+      RCSS_SERVER_HOST: ${RCSS_SERVER_HOST:-127.0.0.1}
+      RCSS_SERVER_PORT: ${RCSS_SERVER_PORT:-6000}
+    depends_on:
+      - rcssserver
